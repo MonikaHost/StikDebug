@@ -5,6 +5,14 @@ import Network
 import UIKit
 import idevice
 
+private let pairingPINCallback: @convention(c) (UnsafePointer<CChar>?, UnsafeMutableRawPointer?) -> Void = { pin, _ in
+    guard let pin else { return }
+    let code = String(cString: pin)
+    Task { @MainActor in
+        OnDevicePairingService.shared.setSetupPIN(code)
+    }
+}
+
 enum OnDevicePairingPhase: Equatable {
     case idle
     case discovering
@@ -34,6 +42,7 @@ final class OnDevicePairingService: ObservableObject {
     static let shared = OnDevicePairingService()
 
     @Published private(set) var phase: OnDevicePairingPhase = .idle
+    @Published private(set) var setupPIN: String?
     @Published private(set) var mode: OnDevicePairingMode?
     @Published private(set) var appleTVDevices: [AppleTVPairingDevice] = []
     @Published private(set) var selectedAppleTVName: String?
@@ -64,6 +73,7 @@ final class OnDevicePairingService: ObservableObject {
 
         clearExport()
         mode = nil
+        setupPIN = nil
         let operationID = UUID()
         self.operationID = operationID
         phoneOperationID = advertisePhone ? operationID : nil
@@ -134,7 +144,12 @@ final class OnDevicePairingService: ObservableObject {
         phase = .waiting
     }
 
+    func setSetupPIN(_ code: String) {
+        setupPIN = code
+    }
+
     func cancel() {
+        setupPIN = nil
         operationID = nil
         phoneOperationID = nil
         appleTVDiscovery.stop()
@@ -206,6 +221,7 @@ final class OnDevicePairingService: ObservableObject {
 
     private func finish(_ result: OnDevicePairingResult) {
         stopKeepAlive()
+        setupPIN = nil
         switch result {
         case .success(let device):
             endPairingActivity(completion: .paired)
@@ -251,7 +267,7 @@ final class OnDevicePairingService: ObservableObject {
                     pairable_host_prepare(
                         name,
                         model,
-                        true,
+                        false,
                         &host,
                         &serviceIDPointer,
                         &txtPointer,
@@ -313,7 +329,7 @@ final class OnDevicePairingService: ObservableObject {
         let ffiError = pairable_host_accept_fd(
             host,
             connection,
-            { _, _ in },
+            pairingPINCallback,
             nil,
             &peer,
             &pairingFile

@@ -451,8 +451,15 @@ struct LoopbackVPNSetupView: View {
                             Text(vpn.statusText).foregroundStyle(.secondary)
                         }
                     }
+                    if vpn.needsSettings {
+                        Button {
+                            vpn.openSystemSettings()
+                        } label: {
+                            Label("前往系统设置开启 VPN", systemImage: "gear")
+                        }
+                    }
                 } footer: {
-                    Text("内置回环 VPN 提供 10.7.0.0/24 的 utun，并把 10.7.0.1 回环到本机，用于 iOS 27 本机配对和 JIT 启动，不需要第三方 VPN App。首次启动需要系统 VPN 授权。")
+                    Text("打开本 App 时会自动启动内置回环 VPN。它在 10.7.0.0/24 上建立 utun，并把 10.7.0.1 回环到本机，用于 iOS 27 本机配对和 JIT 启动，不需要第三方 VPN App。首次启动会弹出系统 VPN 授权，请点允许。")
                 }
             }
             .navigationTitle("内置回环 VPN")
@@ -462,7 +469,10 @@ struct LoopbackVPNSetupView: View {
                     Button("完成") { dismiss() }
                 }
             }
-            .task { await vpn.refresh() }
+            .task {
+                await vpn.autoStart()
+                await vpn.refresh()
+            }
         }
     }
 }

@@ -32,6 +32,7 @@ struct StikDebugApp: App {
             shouldAttemptTunnelReconnect = true
         case .active:
             KeepAliveLiveActivity.endVPNHandoff()
+            Task { await LoopbackVPNManager.shared.autoStart() }
             if KeepAliveMethod.current == .liveActivities, !KeepAliveLiveActivity.isAvailable {
                 KeepAliveMethod.select(.silentAudio)
             }

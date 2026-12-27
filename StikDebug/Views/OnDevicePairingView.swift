@@ -70,6 +70,18 @@ struct OnDevicePairingView: View {
                     Text("On Apple TV, open Settings › Remotes and Devices › Remote App and Devices.")
                 }
             } else {
+                if let pin = service.setupPIN {
+                    Section {
+                        Text(pin)
+                            .font(.system(size: 44, weight: .bold, design: .monospaced))
+                            .frame(maxWidth: .infinity)
+                            .textSelection(.enabled)
+                    } header: {
+                        Text("在设备上输入此密码")
+                    } footer: {
+                        Text("当设备上的「Pair with \(service.hostname)」弹窗要求输入密码时，输入上面这 6 位数字。")
+                    }
+                }
                 Section {
                     HStack(spacing: 12) {
                         ProgressView()
@@ -93,6 +105,18 @@ struct OnDevicePairingView: View {
             cancelSection
 
         case .waiting:
+            if let pin = service.setupPIN {
+                Section {
+                    Text(pin)
+                        .font(.system(size: 44, weight: .bold, design: .monospaced))
+                        .frame(maxWidth: .infinity)
+                        .textSelection(.enabled)
+                } header: {
+                    Text("在设备上输入此密码")
+                } footer: {
+                    Text("当设备上的「Pair with \(service.hostname)」弹窗要求输入密码时，输入上面这 6 位数字。")
+                }
+            }
             Section {
                 HStack(spacing: 12) {
                     ProgressView()

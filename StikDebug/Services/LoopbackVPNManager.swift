@@ -1,5 +1,6 @@
 import Foundation
 import NetworkExtension
+import UIKit
 
 /// Manages the built-in loopback VPN (LoopbackVPN packet-tunnel extension).
 final class LoopbackVPNManager: ObservableObject {
@@ -7,6 +8,7 @@ final class LoopbackVPNManager: ObservableObject {
 
     @Published var statusText: String = ""
     @Published var isRunning: Bool = false
+    @Published var needsSettings: Bool = false
 
     private var providerBundleIdentifier: String {
         (Bundle.main.bundleIdentifier ?? "org.desert7030.opal2821") + ".LoopbackVPN"
@@ -49,9 +51,17 @@ final class LoopbackVPNManager: ObservableObject {
         }
     }
 
+    /// 启动时自动连接：仅当目标地址是回环地址（10.7.0.1）时才启用。
+    @MainActor
+    func autoStart() async {
+        guard DeviceConnectionContext.targetIPAddress == DeviceConnectionContext.defaultTargetIPAddress else { return }
+        await start()
+    }
+
     @MainActor
     func start() async {
         statusText = "配置中…"
+        needsSettings = false
         do {
             var manager = try await loadAll().first {
                 ($0.protocolConfiguration as? NETunnelProviderProtocol)?.providerBundleIdentifier == providerBundleIdentifier
@@ -84,11 +94,22 @@ final class LoopbackVPNManager: ObservableObject {
                 break
             }
             try m.connection.startVPNTunnel()
-            statusText = "已发起启动，若弹出系统授权请允许"
+            statusText = "正在启动，如弹出系统授权请点允许"
             isRunning = true
         } catch {
             statusText = "失败：\(error.localizedDescription)"
             isRunning = false
+            needsSettings = true
+        }
+    }
+
+    /// 打开系统设置（VPN 配置在系统的 VPN 页面或本 App 设置页里）。
+    @MainActor
+    func openSystemSettings() {
+        if let url = URL(string: "App-Prefs:root=VPN"), UIApplication.shared.canOpenURL(url) {
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        } else if let url = URL(string: UIApplication.openSettingsURLString) {
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
         }
     }
 
