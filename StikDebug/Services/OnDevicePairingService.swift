@@ -267,7 +267,7 @@ final class OnDevicePairingService: ObservableObject {
                     pairable_host_prepare(
                         name,
                         model,
-                        false,
+                        true,
                         &host,
                         &serviceIDPointer,
                         &txtPointer,

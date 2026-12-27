@@ -90,6 +90,15 @@ struct OnDevicePairingView: View {
                     }
                 }
                 Section {
+                    Text("弹窗要求输入密码时，请输入 000000")
+                        .font(.system(size: 20, weight: .semibold, design: .monospaced))
+                        .frame(maxWidth: .infinity)
+                } header: {
+                    Text("配对密码")
+                } footer: {
+                    Text("本机配对使用免密码流程：设备上「Pair with \(service.hostname)」的 6 位密码框里输入 000000 即可。")
+                }
+                Section {
                     if #available(iOS 27.0, *) {
                         Button(action: openPairingSettings) {
                             Label("Open Settings", systemImage: "gear")
