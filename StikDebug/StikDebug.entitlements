@@ -6,7 +6,7 @@
 	<true/>
 	<key>com.apple.security.application-groups</key>
 	<array>
-		<string>group.com.stik.stikdebug</string>
+		<string>group.bbf1e3181bd63fd1.1</string>
 	</array>
 	<key>com.apple.security.files.user-selected.read-only</key>
 	<true/>

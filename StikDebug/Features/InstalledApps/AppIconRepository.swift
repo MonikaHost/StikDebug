@@ -18,7 +18,7 @@ enum AppIconRepository {
     private static let diskQueue = DispatchQueue(label: "com.stik.iconcache.disk", qos: .utility)
     private static let fetchSemaphore = AsyncSemaphore(permits: 4)
     private static let registry = IconFetchRegistry()
-    private static let appGroupIdentifier = "group.com.stik.sj"
+    private static let appGroupIdentifier = "group.bbf1e3181bd63fd1.1"
 
     static func cachedImage(for bundleID: String, targetIP: String) -> UIImage? {
         memory.object(forKey: cacheKey(for: bundleID, targetIP: targetIP) as NSString)
