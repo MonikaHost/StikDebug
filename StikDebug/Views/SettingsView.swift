@@ -422,36 +422,47 @@ private struct KeyboardTapDismissal: UIViewRepresentable {
 
 struct LoopbackVPNSetupView: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.openURL) private var openURL
-
-    private let appStoreURL = URL(string: "https://apps.apple.com/app/clash-mi/id6744321968")!
-    private let profileURL = URL(string: "clashmi://install-config?url=https%3A%2F%2Fraw.githubusercontent.com%2FStikDebug%2FStikDebug%2Frefs%2Fheads%2Fmain%2Floopback.yaml&name=loopback.yaml")!
+    @StateObject private var vpn = LoopbackVPNManager.shared
+    @State private var busy = false
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    Link(destination: appStoreURL) {
-                        Label("Download Clash Mi", systemImage: "arrow.down.app")
-                    }
                     Button {
-                        KeepAliveLiveActivity.openVPN(profileURL, work: .vpnSetup) {
-                            openURL(appStoreURL)
+                        busy = true
+                        Task {
+                            await vpn.start()
+                            busy = false
                         }
                     } label: {
-                        Label("Import Loopback Profile", systemImage: "square.and.arrow.down")
+                        Label("启动内置回环 VPN", systemImage: "network")
+                    }
+                    .disabled(busy)
+                    Button {
+                        Task { await vpn.refresh() }
+                    } label: {
+                        Label("刷新状态", systemImage: "arrow.clockwise")
+                    }
+                    if !vpn.statusText.isEmpty {
+                        HStack {
+                            Text("状态")
+                            Spacer()
+                            Text(vpn.statusText).foregroundStyle(.secondary)
+                        }
                     }
                 } footer: {
-                    Text("Import the profile once. In Clash Mi, select loopback.yaml and turn on the VPN, then return to StikDebug.")
+                    Text("内置回环 VPN 提供 10.7.0.0/24 的 utun，并把 10.7.0.1 回环到本机，用于 iOS 27 本机配对和 JIT 启动，不需要第三方 VPN App。首次启动需要系统 VPN 授权。")
                 }
             }
-            .navigationTitle("Loopback VPN Setup")
+            .navigationTitle("内置回环 VPN")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") { dismiss() }
+                    Button("完成") { dismiss() }
                 }
             }
+            .task { await vpn.refresh() }
         }
     }
 }
