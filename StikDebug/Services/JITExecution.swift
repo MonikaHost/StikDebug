@@ -84,7 +84,23 @@ enum JITExecution {
         }
     }
 
+    /// 运行前确保内置回环 VPN 已连接（快捷指令冷启动时 App 刚打开，VPN 可能还没起来）。
+    private static func ensureLoopbackVPN() {
+        guard DeviceConnectionContext.targetIPAddress == DeviceConnectionContext.defaultTargetIPAddress else { return }
+        if Thread.isMainThread {
+            Task { @MainActor in _ = await LoopbackVPNManager.shared.ensureConnected(timeout: 8) }
+            return
+        }
+        let done = DispatchSemaphore(value: 0)
+        Task { @MainActor in
+            _ = await LoopbackVPNManager.shared.ensureConnected(timeout: 8)
+            done.signal()
+        }
+        _ = done.wait(timeout: .now() + 12)
+    }
+
     private static func waitForDevice() throws -> DeviceConnectionContext.Configuration {
+        ensureLoopbackVPN()
         let configuration = DispatchQueue.main.sync {
             let configuration = DeviceConnectionContext.Configuration()
             startTunnelInBackground(showErrorUI: false)

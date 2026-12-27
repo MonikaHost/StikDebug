@@ -8,6 +8,7 @@ import idevice
 private let pairingPINCallback: @convention(c) (UnsafePointer<CChar>?, UnsafeMutableRawPointer?) -> Void = { pin, _ in
     guard let pin else { return }
     let code = String(cString: pin)
+    OnDevicePairingService.shared.recordEvent("PIN callback: \(code)")
     Task { @MainActor in
         OnDevicePairingService.shared.setSetupPIN(code)
     }
@@ -43,6 +44,19 @@ final class OnDevicePairingService: ObservableObject {
 
     @Published private(set) var phase: OnDevicePairingPhase = .idle
     @Published private(set) var setupPIN: String?
+    @Published private(set) var pairingEvents: [String] = []
+
+    nonisolated func recordEvent(_ text: String) {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        let line = "\(formatter.string(from: Date())) \(text)"
+        Task { @MainActor in
+            OnDevicePairingService.shared.pairingEvents.append(line)
+            if OnDevicePairingService.shared.pairingEvents.count > 60 {
+                OnDevicePairingService.shared.pairingEvents.removeFirst()
+            }
+        }
+    }
     @Published private(set) var mode: OnDevicePairingMode?
     @Published private(set) var appleTVDevices: [AppleTVPairingDevice] = []
     @Published private(set) var selectedAppleTVName: String?
@@ -74,6 +88,8 @@ final class OnDevicePairingService: ObservableObject {
         clearExport()
         mode = nil
         setupPIN = nil
+        pairingEvents = []
+        recordEvent("start (advertisePhone=\(advertisePhone))")
         let operationID = UUID()
         self.operationID = operationID
         phoneOperationID = advertisePhone ? operationID : nil
@@ -186,11 +202,13 @@ final class OnDevicePairingService: ObservableObject {
                     }
                     self.listenerFD = Darwin.dup(fd)
                     self.startAdvertising(serviceID: serviceID, port: Self.listenerPort(fd), txt: txt)
+                    self.recordEvent("advertising \(serviceID) on port \(Self.listenerPort(fd))")
                     return true
                 }
             }, peerConnected: { isLocal in
                 DispatchQueue.main.sync {
                     guard self.phoneOperationID == operationID else { return false }
+                    self.recordEvent("peer connected (isLocal=\(isLocal))")
                     self.mode = isLocal ? .localDevice : .otherDevice
                     self.phase = .waiting
                     KeepAliveLiveActivity.update(self.pairingActivity, work: .pairingConfirmation)
@@ -221,6 +239,10 @@ final class OnDevicePairingService: ObservableObject {
 
     private func finish(_ result: OnDevicePairingResult) {
         stopKeepAlive()
+        switch result {
+        case .success: recordEvent("finish: success")
+        case .failure(let message): recordEvent("finish: failed — \(message)")
+        }
         setupPIN = nil
         switch result {
         case .success(let device):
@@ -267,7 +289,7 @@ final class OnDevicePairingService: ObservableObject {
                     pairable_host_prepare(
                         name,
                         model,
-                        true,
+                        false,
                         &host,
                         &serviceIDPointer,
                         &txtPointer,
@@ -335,8 +357,11 @@ final class OnDevicePairingService: ObservableObject {
             &pairingFile
         )
         if let ffiError {
-            return .failure(consumePairingError(ffiError, fallback: "Pairing failed"))
+            let message = consumePairingError(ffiError, fallback: "Pairing failed")
+            OnDevicePairingService.shared.recordEvent("accept_fd error: \(message)")
+            return .failure(message)
         }
+        OnDevicePairingService.shared.recordEvent("accept_fd ok")
 
         guard let pairingFile else {
             rppairing_peer_device_free(peer)

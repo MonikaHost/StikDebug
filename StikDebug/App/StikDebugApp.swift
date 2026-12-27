@@ -20,6 +20,10 @@ struct StikDebugApp: App {
     var body: some Scene {
         WindowGroup {
             MainTabView()
+                .task {
+                    // 冷启动也检查一次：VPN 没连上就启动
+                    _ = await LoopbackVPNManager.shared.ensureConnected(timeout: 6)
+                }
                 .onChange(of: scenePhase) { _, newPhase in
                     handleScenePhaseChange(newPhase)
                 }
@@ -32,7 +36,7 @@ struct StikDebugApp: App {
             shouldAttemptTunnelReconnect = true
         case .active:
             KeepAliveLiveActivity.endVPNHandoff()
-            Task { await LoopbackVPNManager.shared.autoStart() }
+            Task { _ = await LoopbackVPNManager.shared.ensureConnected(timeout: 6) }
             if KeepAliveMethod.current == .liveActivities, !KeepAliveLiveActivity.isAvailable {
                 KeepAliveMethod.select(.silentAudio)
             }

@@ -8,6 +8,7 @@ final class LoopbackVPNManager: ObservableObject {
 
     @Published var statusText: String = ""
     @Published var isRunning: Bool = false
+    @Published var isConnected: Bool = false
     @Published var needsSettings: Bool = false
 
     private var providerBundleIdentifier: String {
@@ -85,10 +86,12 @@ final class LoopbackVPNManager: ObservableObject {
             case .connected:
                 statusText = "已连接"
                 isRunning = true
+                isConnected = true
                 return
             case .connecting, .reasserting:
                 statusText = statusName(m.connection.status)
                 isRunning = true
+                isConnected = false
                 return
             default:
                 break
@@ -96,6 +99,7 @@ final class LoopbackVPNManager: ObservableObject {
             try m.connection.startVPNTunnel()
             statusText = "正在启动，如弹出系统授权请点允许"
             isRunning = true
+            isConnected = false
         } catch {
             statusText = "失败：\(error.localizedDescription)"
             isRunning = false
@@ -113,6 +117,21 @@ final class LoopbackVPNManager: ObservableObject {
         }
     }
 
+    /// 确保 VPN 已连接：已连直接返回；未连则启动并等到连上（或超时）。
+    @MainActor
+    func ensureConnected(timeout: TimeInterval = 10) async -> Bool {
+        await refresh()
+        if isConnected { return true }
+        await start()
+        let deadline = Date().addingTimeInterval(timeout)
+        while Date() < deadline {
+            await refresh()
+            if isConnected { return true }
+            try? await Task.sleep(nanoseconds: 400_000_000)
+        }
+        return isConnected
+    }
+
     @MainActor
     func refresh() async {
         do {
@@ -121,9 +140,11 @@ final class LoopbackVPNManager: ObservableObject {
             }
             if let m = manager {
                 statusText = statusName(m.connection.status)
+                isConnected = (m.connection.status == .connected)
                 isRunning = (m.connection.status == .connected || m.connection.status == .connecting)
             } else {
                 statusText = "未配置"
+                isConnected = false
                 isRunning = false
             }
         } catch {

@@ -25,6 +25,21 @@ struct OnDevicePairingView: View {
     }
 
     @ViewBuilder
+    private var diagnosticsSection: some View {
+        if !service.pairingEvents.isEmpty {
+            Section {
+                ForEach(Array(service.pairingEvents.enumerated()), id: \.offset) { _, line in
+                    Text(line)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.secondary)
+                }
+            } header: {
+                Text("调试日志")
+            }
+        }
+    }
+
+    @ViewBuilder
     private var content: some View {
         switch service.phase {
         case .idle:
@@ -89,15 +104,18 @@ struct OnDevicePairingView: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                Section {
-                    Text("弹窗要求输入密码时，请输入 000000")
-                        .font(.system(size: 20, weight: .semibold, design: .monospaced))
-                        .frame(maxWidth: .infinity)
-                } header: {
-                    Text("配对密码")
-                } footer: {
-                    Text("本机配对使用免密码流程：设备上「Pair with \(service.hostname)」的 6 位密码框里输入 000000 即可。")
+
+                if service.setupPIN == nil {
+                    Section {
+                        Text("等待设备连接后显示 6 位密码")
+                            .foregroundStyle(.secondary)
+                    } header: {
+                        Text("配对密码")
+                    } footer: {
+                        Text("在设备上点「Pair with \(service.hostname)」后先别关掉弹窗：设备连上本机后，6 位配对密码会自动显示在这里，再输入到设备弹窗里。")
+                    }
                 }
+                diagnosticsSection
                 Section {
                     if #available(iOS 27.0, *) {
                         Button(action: openPairingSettings) {
@@ -126,6 +144,7 @@ struct OnDevicePairingView: View {
                     Text("当设备上的「Pair with \(service.hostname)」弹窗要求输入密码时，输入上面这 6 位数字。")
                 }
             }
+            diagnosticsSection
             Section {
                 HStack(spacing: 12) {
                     ProgressView()
