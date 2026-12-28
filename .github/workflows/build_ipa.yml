@@ -19,7 +19,7 @@ jobs:
       github.ref_type == 'tag' ||
       github.repository != 'StikDebug/StikDebug' ||
       github.ref == 'refs/heads/main'
-    runs-on: xcode-27
+    runs-on: xcode-27-xlarge
     outputs:
       version: ${{ steps.version.outputs.version }}
     env:
