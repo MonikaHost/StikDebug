@@ -424,6 +424,7 @@ struct LoopbackVPNSetupView: View {
     @Environment(\.dismiss) private var dismiss
     @StateObject private var vpn = LoopbackVPNManager.shared
     @State private var busy = false
+    @State private var logLines: [String] = []
 
     var body: some View {
         NavigationStack {
@@ -461,6 +462,17 @@ struct LoopbackVPNSetupView: View {
                 } footer: {
                     Text("打开本 App 时会自动启动内置回环 VPN。它在 10.7.0.0/24 上建立 utun，并把 10.7.0.1 回环到本机，用于 iOS 27 本机配对和 JIT 启动，不需要第三方 VPN App。首次启动会弹出系统 VPN 授权，请点允许。")
                 }
+                if !logLines.isEmpty {
+                    Section {
+                        ForEach(Array(logLines.enumerated()), id: \.offset) { _, line in
+                            Text(line)
+                                .font(.system(size: 11, design: .monospaced))
+                                .foregroundStyle(.secondary)
+                        }
+                    } header: {
+                        Text("调试日志")
+                    }
+                }
             }
             .navigationTitle("内置回环 VPN")
             .navigationBarTitleDisplayMode(.inline)
@@ -470,8 +482,10 @@ struct LoopbackVPNSetupView: View {
                 }
             }
             .task {
+                logLines = LoopbackVPNLog.lines
                 await vpn.autoStart()
                 await vpn.refresh()
+                logLines = LoopbackVPNLog.lines
             }
         }
     }
