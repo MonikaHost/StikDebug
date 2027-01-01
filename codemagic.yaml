@@ -5,6 +5,13 @@ workflows:
     instance_type: mac_mini_m2
     environment:
       xcode: latest
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
     scripts:
       - name: Show Xcode version
         script: xcodebuild -version && xcodebuild -showsdks | head -20
