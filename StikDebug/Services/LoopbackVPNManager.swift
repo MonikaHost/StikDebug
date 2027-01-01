@@ -2,6 +2,24 @@ import Foundation
 import NetworkExtension
 import UIKit
 
+/// 简单的环形日志，记录 VPN / 快捷指令相关事件，展示在「内置回环 VPN」页。
+enum LoopbackVPNLog {
+    private static let key = "loopbackVPNEventLog"
+
+    static func add(_ text: String) {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm:ss"
+        var lines = UserDefaults.standard.stringArray(forKey: key) ?? []
+        lines.append("\(formatter.string(from: Date())) \(text)")
+        if lines.count > 40 { lines.removeFirst(lines.count - 40) }
+        UserDefaults.standard.set(lines, forKey: key)
+    }
+
+    static var lines: [String] {
+        UserDefaults.standard.stringArray(forKey: key) ?? []
+    }
+}
+
 /// Manages the built-in loopback VPN (LoopbackVPN packet-tunnel extension).
 final class LoopbackVPNManager: ObservableObject {
     static let shared = LoopbackVPNManager()
@@ -102,6 +120,7 @@ final class LoopbackVPNManager: ObservableObject {
             isConnected = false
         } catch {
             statusText = "失败：\(error.localizedDescription)"
+            LoopbackVPNLog.add("start 失败: \(error.localizedDescription)")
             isRunning = false
             needsSettings = true
         }
@@ -137,21 +156,31 @@ final class LoopbackVPNManager: ObservableObject {
 
     @MainActor
     private func ensureConnectedNow(timeout: TimeInterval) async -> Bool {
+        LoopbackVPNLog.add("ensure 开始 (timeout=\(Int(timeout))s, appState=\(UIApplication.shared.applicationState.rawValue))")
         await refresh()
-        if isConnected { return true }
+        if isConnected {
+            LoopbackVPNLog.add("ensure: 已连接")
+            return true
+        }
         await start()
+        LoopbackVPNLog.add("ensure: start() → \(statusText)")
         let deadline = Date().addingTimeInterval(timeout)
         var polls = 0
         while Date() < deadline {
             await refresh()
-            if isConnected { return true }
+            if isConnected {
+                LoopbackVPNLog.add("ensure: 已连接")
+                return true
+            }
             polls += 1
             // start 之后一段时间仍没在连接，重试一次 startVPNTunnel
             if polls == 8 {
                 await start()
+                LoopbackVPNLog.add("ensure: 重试 start() → \(statusText)")
             }
             try? await Task.sleep(nanoseconds: 400_000_000)
         }
+        LoopbackVPNLog.add("ensure: 超时未连接 (\(statusText))")
         return isConnected
     }
 
