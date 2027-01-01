@@ -152,6 +152,14 @@ struct EnableJITIntent: AppIntent, ForegroundContinuableIntent {
             return .result(value: "Select an app to enable JIT for.")
         }
 
+        // 先真正把回环 VPN 连上，再去给应用配置 JIT
+        if DeviceConnectionContext.targetIPAddress == DeviceConnectionContext.defaultTargetIPAddress {
+            let vpnReady = await LoopbackVPNManager.shared.ensureConnected(timeout: 20)
+            guard vpnReady else {
+                return .result(value: "VPN 未连接：请打开 JIT助手，在「设置 → Loopback VPN」启动 VPN 并允许「添加 VPN 配置」，再重新运行快捷指令。")
+            }
+        }
+
         let target = app?.displayName ?? bundleID
         let result = await Task.detached(priority: .userInitiated) {
             JITExecution.run(bundleID: bundleID, usesBackgroundRuntime: KeepAliveLiveActivity.isStandalone) { model in
