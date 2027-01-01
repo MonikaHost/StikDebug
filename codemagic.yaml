@@ -1,0 +1,36 @@
+workflows:
+  ios-unsigned:
+    name: JIT助手 未签名 IPA
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    environment:
+      xcode: latest
+    scripts:
+      - name: Show Xcode version
+        script: xcodebuild -version && xcodebuild -showsdks | head -20
+      - name: Build archive (unsigned)
+        script: |
+          xcodebuild clean archive \
+            -project StikDebug.xcodeproj \
+            -scheme "StikDebug" \
+            -configuration Debug \
+            -archivePath "$CM_BUILD_DIR/build/StikDebug.xcarchive" \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            SWIFT_OPTIMIZATION_LEVEL="-Onone" \
+            IPHONEOS_DEPLOYMENT_TARGET=17.4
+      - name: Package .app into .ipa
+        script: |
+          cd "$CM_BUILD_DIR"
+          rm -rf Payload StikDebug.app StikDebug.ipa
+          cp -R build/StikDebug.xcarchive/Products/Applications/StikDebug.app .
+          mkdir -p Payload
+          cp -R StikDebug.app Payload/
+          zip -r StikDebug.ipa Payload
+          ls -la StikDebug.ipa
+    artifacts:
+      - $CM_BUILD_DIR/StikDebug.ipa
