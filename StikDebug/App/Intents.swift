@@ -1,5 +1,6 @@
 import AppIntents
 import Foundation
+import UIKit
 
 // MARK: - Installed App Entity
 
@@ -154,7 +155,11 @@ struct EnableJITIntent: AppIntent, ForegroundContinuableIntent {
 
         // 先真正把回环 VPN 连上，再去给应用配置 JIT
         if DeviceConnectionContext.targetIPAddress == DeviceConnectionContext.defaultTargetIPAddress {
+            await waitForAppActive(seconds: 4)
+            let state = await appState()
+            LoopbackVPNLog.add("快捷指令 Enable JIT 触发 (appState=\(state))")
             let vpnReady = await LoopbackVPNManager.shared.ensureConnected(timeout: 20)
+            LoopbackVPNLog.add("快捷指令 VPN ready=\(vpnReady)")
             guard vpnReady else {
                 return .result(value: "VPN 未连接：请打开 JIT助手，在「设置 → Loopback VPN」启动 VPN 并允许「添加 VPN 配置」，再重新运行快捷指令。")
             }
@@ -169,6 +174,19 @@ struct EnableJITIntent: AppIntent, ForegroundContinuableIntent {
         let detail = result.error.map { "\n\($0.localizedDescription)" } ?? ""
         return .result(value: "\(result.work.title) · \(target)\(detail)")
     }
+}
+
+@MainActor
+private func waitForAppActive(seconds: Double) async {
+    let deadline = Date().addingTimeInterval(seconds)
+    while UIApplication.shared.applicationState != .active, Date() < deadline {
+        try? await Task.sleep(nanoseconds: 200_000_000)
+    }
+}
+
+@MainActor
+private func appState() -> Int {
+    UIApplication.shared.applicationState.rawValue
 }
 
 // MARK: - Kill Process Intent
