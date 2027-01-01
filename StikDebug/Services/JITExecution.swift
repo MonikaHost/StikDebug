@@ -88,15 +88,15 @@ enum JITExecution {
     private static func ensureLoopbackVPN() {
         guard DeviceConnectionContext.targetIPAddress == DeviceConnectionContext.defaultTargetIPAddress else { return }
         if Thread.isMainThread {
-            Task { @MainActor in _ = await LoopbackVPNManager.shared.ensureConnected(timeout: 8) }
+            Task { @MainActor in _ = await LoopbackVPNManager.shared.ensureConnected(timeout: 15) }
             return
         }
         let done = DispatchSemaphore(value: 0)
         Task { @MainActor in
-            _ = await LoopbackVPNManager.shared.ensureConnected(timeout: 8)
+            _ = await LoopbackVPNManager.shared.ensureConnected(timeout: 15)
             done.signal()
         }
-        _ = done.wait(timeout: .now() + 12)
+        _ = done.wait(timeout: .now() + 18)
     }
 
     private static func waitForDevice() throws -> DeviceConnectionContext.Configuration {
