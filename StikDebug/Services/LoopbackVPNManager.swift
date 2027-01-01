@@ -117,16 +117,39 @@ final class LoopbackVPNManager: ObservableObject {
         }
     }
 
+    private var ensureInFlight: Task<Bool, Never>?
+
     /// 确保 VPN 已连接：已连直接返回；未连则启动并等到连上（或超时）。
+    /// 并发调用共用同一个任务，避免重复 startVPNTunnel。
     @MainActor
     func ensureConnected(timeout: TimeInterval = 10) async -> Bool {
+        if let ensureInFlight {
+            return await ensureInFlight.value
+        }
+        let task = Task { @MainActor in
+            await self.ensureConnectedNow(timeout: timeout)
+        }
+        ensureInFlight = task
+        let result = await task.value
+        ensureInFlight = nil
+        return result
+    }
+
+    @MainActor
+    private func ensureConnectedNow(timeout: TimeInterval) async -> Bool {
         await refresh()
         if isConnected { return true }
         await start()
         let deadline = Date().addingTimeInterval(timeout)
+        var polls = 0
         while Date() < deadline {
             await refresh()
             if isConnected { return true }
+            polls += 1
+            // start 之后一段时间仍没在连接，重试一次 startVPNTunnel
+            if polls == 8 {
+                await start()
+            }
             try? await Task.sleep(nanoseconds: 400_000_000)
         }
         return isConnected
